@@ -47,6 +47,8 @@ jobs:
       # Termux packages are Bionic-linked, so they need Termux's rootfs even on a Linux runner. QEMU lets an
       # amd64 host run the aarch64 rootfs whose rustc/rust-std match the plugin's first ABI.
       - uses: docker/setup-qemu-action@v3
+      - name: Let the Termux container write the mounted workspace
+        run: chmod -R a+rwX "$GITHUB_WORKSPACE/tools/rust-toolchain"
       - name: Stage the toolchain in Termux
         run: |
           docker run --rm --platform linux/arm64 \

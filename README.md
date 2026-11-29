@@ -6,9 +6,11 @@ facet; nothing in the host's bottom tabs changes.
 - **Editing:** `.rs` routing, Rust syntax highlighting, rust-analyzer over stdio (completion, hover,
   diagnostics, navigation, formatting through the host's LSP client).
 - **Building:** `cargo check` runs with no NDK installed. `cargo build`, `cargo run` and `cargo test` link
-  through the **NDK plugin's clang** and fail with an explicit message if that service is absent.
+  through the **NDK plugin's clang** and fail with an explicit message if that service is absent. `run` and
+  `test` really execute: the runner stages the fresh binary into the plugin's private internal storage before
+  handing it to the platform linker, so `println!` and test results appear in the Run console.
 - **Packaging:** a `cdylib` is copied into the module's Android native-library merge as
-  `lib<name>.so`; a binary is copied into the build directory and can run in the Run console.
+  `lib<name>.so`; a binary is left under `build/rust/target/<target>/<profile>/` and can run in the Run console.
 - **Templates:** Rust console app, Rust JNI library, and an experimental Slint app hidden behind a flag.
 
 The first release targets **arm64-v8a only**. There is no dependency on an installed Termux.
@@ -25,7 +27,7 @@ APKs are published in each repository's Releases:
 
 - IDE: `apexmiguel9-hub/CodeAssist` → `fork-3.51.2`
 - NDK bridge: `apexmiguel9-hub/codeassist-ndk-plugin` → `v1.5.0-rust-bridge`
-- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.3` (built with `rust-toolchain-5a52a59bbe2e`)
+- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.4` (built with `rust-toolchain-5a52a59bbe2e`)
 
 The staged toolchain itself is cached as the prerelease `rust-toolchain-5a52a59bbe2e` in this repository.
 
@@ -35,9 +37,14 @@ which half is available and why.
 
 ## How the toolchain is packaged
 
-Android 10+ will not execute a file an app wrote into its own `dataDir`. Everything the plugin RUNS is
-therefore installed by the package manager from `jniLibs/<abi>/lib*.so`; everything it only READS is one named
+Android 10+ will not `execve()` a file an app wrote into its own `dataDir`, so everything the plugin RUNS as
+a tool is installed by the package manager from `jniLibs/<abi>/lib*.so`; everything it only READS is one named
 asset, `assets/rust-toolchain.zip`, unpacked once into `<privateDataDir>/rust/`.
+
+Project files live on a no-exec FUSE mount, so `/system/bin/linker64` can open a freshly built binary there
+but cannot map its executable segment. `librustrun2.so` first copies that binary into
+`<privateDataDir>/run/` (a normal filesystem, labelled `app_data_file`, where SELinux grants `execute` to the
+platform linker), then starts it with `linker64 <copy>`. Output goes back to the Run console.
 
 | Binary | Purpose |
 | --- | --- |
@@ -45,7 +52,8 @@ asset, `assets/rust-toolchain.zip`, unpacked once into `<privateDataDir>/rust/`.
 | `libcargowrap.so` | Fixes `RUSTC`, `RUST_SRC_PATH` and loader path, then execs real cargo. |
 | `librust_analyzer.so` | LSP server, started with `--stdio`. |
 | `librustlinker.so` | Cargo's linker: builds `<NDK driver> clang @<response> <cargo args>` and execs it. |
-| `librustrun.so` | Cargo's runner for `run`/tests: loads the built binary through `/system/bin/linker64`, since Android 10+ forbids `execve()` of app-written files. |
+| `librustrun2.so` | Cargo's runner for `run`/tests: copies the built binary from the no-exec project mount into `<privateDataDir>/run/`, then starts that copy with `/system/bin/linker64`. |
+| `librustrun.so` | Earlier runner kept for compatibility: `linker64` directly on the project path, which fails to map an executable segment on FUSE. |
 
 `rustc`, `cargo` and `rust-analyzer` ship with an absolute Termux `RUNPATH`. The staging script rewrites it
 to `$ORIGIN` and also passes `LD_LIBRARY_PATH`, so no host path is assumed. Versioned SONAMEs that Android's

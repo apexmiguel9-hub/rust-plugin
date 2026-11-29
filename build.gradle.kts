@@ -82,6 +82,8 @@ android {
 
     // Executables must be real files in the installer-managed library directory.
     sourceSets["main"].jniLibs.srcDir(toolchainLibs)
+    // Runner experiment: copies a built binary out of the no-exec FUSE project mount before loading it.
+    sourceSets["main"].jniLibs.srcDir(rootProject.file("jniLibs"))
     // The staging script already wrote one named zip; the plugin reads it through its classloader.
     sourceSets["main"].assets.srcDir(toolchainAssets)
 

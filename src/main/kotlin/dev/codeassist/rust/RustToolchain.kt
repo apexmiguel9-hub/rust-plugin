@@ -219,6 +219,13 @@ class RustToolchain(
                 passthrough.forEach { key ->
                     plan.environment[key]?.let { appendLine("$key = ${toml(it)}") }
                 }
+                // The project lives on FUSE (no exec mappings). The runner stages the binary into the
+                // plugin's private internal storage first, which is a normal filesystem.
+                runWrap?.let {
+                    val runDir = reg.privateDataDir.resolve("run")
+                    runDir.createDirectories()
+                    appendLine("RUST_RUN_DIR = ${toml(runDir.toString())}")
+                }
             },
             StandardCharsets.UTF_8,
         )
@@ -327,7 +334,7 @@ class RustToolchain(
         const val CARGO_WRAPPER = "cargowrap"
         const val ANALYZER_LIB = "rust_analyzer"
         const val LINKER_WRAPPER = "rustlinker"
-        const val RUN_WRAPPER = "rustrun"
+        const val RUN_WRAPPER = "rustrun2"
         const val ASSET_ARCHIVE = "assets/rust-toolchain.zip"
         const val ASSET_VERSION = "assets/rust-toolchain.version"
         const val ENV_LIBRARY_PATH = "LD_LIBRARY_PATH"

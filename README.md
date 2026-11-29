@@ -4,7 +4,8 @@ Rust support for CodeAssist, shipped as a separate plugin APK. The IDE loads its
 facet; nothing in the host's bottom tabs changes.
 
 - **Editing:** `.rs` routing, Rust syntax highlighting, rust-analyzer over stdio (completion, hover,
-  diagnostics, navigation, formatting through the host's LSP client).
+  diagnostics, navigation, formatting through the host's LSP client). The staged rust-analyzer uses stdio by
+  default and rejects `--stdio`, so the plugin starts it with no arguments.
 - **Building:** `cargo check` runs with no NDK installed. `cargo build`, `cargo run` and `cargo test` link
   through the **NDK plugin's clang** and fail with an explicit message if that service is absent. `run` and
   `test` really execute: the runner stages the fresh binary into the plugin's private internal storage before
@@ -27,7 +28,7 @@ APKs are published in each repository's Releases:
 
 - IDE: `apexmiguel9-hub/CodeAssist` → `fork-3.51.2`
 - NDK bridge: `apexmiguel9-hub/codeassist-ndk-plugin` → `v1.5.0-rust-bridge`
-- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.4` (built with `rust-toolchain-5a52a59bbe2e`)
+- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.5` (built with `rust-toolchain-5a52a59bbe2e`)
 
 The staged toolchain itself is cached as the prerelease `rust-toolchain-5a52a59bbe2e` in this repository.
 

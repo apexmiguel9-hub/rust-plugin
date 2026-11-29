@@ -160,8 +160,12 @@ class RustToolchain(
     fun rustcCommand(vararg args: String): List<String>? =
         rustcWrap?.let { listOf(it.toString()) + args }
 
+    /**
+     * Recent rust-analyzer builds speak LSP over stdio by default and reject `--stdio` with
+     * "unexpected flag: --stdio". The staged binary is one of those, so start it with no arguments.
+     */
     fun analyzerCommand(): List<String>? =
-        analyzer?.let { listOf(it.toString(), "--stdio") }
+        analyzer?.let { listOf(it.toString()) }
 
     /**
      * Build the linker response file from the NDK service. Returns null when no usable clang is reachable;

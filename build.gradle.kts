@@ -118,6 +118,12 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotlinx.coroutines.core)
+    // The Compose compiler plugin checks the runtime on the JVM test classpath too, even though the APK
+    // never bundles it: the IDE supplies it at load time.
+    testImplementation(libs.androidx.compose.runtime)
+    testImplementation(libs.androidx.compose.foundation)
+    testImplementation(libs.androidx.compose.ui)
+    testImplementation(libs.androidx.compose.material3)
     testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation("com.github.tyron12233.CodeAssist:plugin-api")
     testImplementation("com.github.tyron12233.CodeAssist:build-api")

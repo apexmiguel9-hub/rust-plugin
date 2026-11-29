@@ -32,6 +32,13 @@ internal object RustTemplateSupport {
         }
     }
 
+    /** Cargo package and binary names are not display names: derive a valid crate name from the project name. */
+    fun crateName(projectName: String): String = projectName.trim()
+        .replace(Regex("[^A-Za-z0-9_-]"), "_")
+        .trim('-', '_')
+        .lowercase()
+        .ifEmpty { "rust_app" }
+
     fun libName(args: TemplateArgs): String = args.string("libName", "rust_lib").trim()
         .replace(Regex("[^A-Za-z0-9_]"), "_")
         .trim('_')
@@ -48,6 +55,7 @@ class RustConsoleTemplate : ProjectTemplate {
     override fun parameters(): List<TemplateParameter> = emptyList()
 
     override fun generate(scaffold: ProjectScaffold, args: TemplateArgs) {
+        val crate = RustTemplateSupport.crateName(args.name)
         RustTemplateSupport.scaffoldModule(
             scaffold, args.name, "rust-app",
             RustFacet(crateType = CrateType.BIN),
@@ -56,12 +64,12 @@ class RustConsoleTemplate : ProjectTemplate {
             "${RustTemplateSupport.MODULE}/Cargo.toml",
             """
             [package]
-            name = "${args.name}"
+            name = "$crate"
             version = "0.1.0"
             edition = "2021"
 
             [[bin]]
-            name = "${args.name}"
+            name = "$crate"
             path = "src/main.rs"
             """.trimIndent() + "\n",
         )

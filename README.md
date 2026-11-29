@@ -25,7 +25,7 @@ APKs are published in each repository's Releases:
 
 - IDE: `apexmiguel9-hub/CodeAssist` → `fork-3.51.2`
 - NDK bridge: `apexmiguel9-hub/codeassist-ndk-plugin` → `v1.5.0-rust-bridge`
-- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.0` (built with `rust-toolchain-5d887c9dab38`)
+- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.1` (built with `rust-toolchain-5d887c9dab38`)
 
 The staged toolchain itself is cached as the prerelease `rust-toolchain-5d887c9dab38` in this repository.
 

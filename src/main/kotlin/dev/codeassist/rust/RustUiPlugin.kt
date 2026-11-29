@@ -97,15 +97,21 @@ class RustUiPlugin : UiPlugin {
 
 @Composable
 private fun RustRunOverlay(ctx: UiContext) {
+    // Prefer the engine's own instance. The host lookup normally returns it too, but if it resolves a
+    // different container the bridge still renders the transcript the Cargo task actually wrote.
+    val bridged = RustUiBridge.console
     val fromHost = ctx.service(RustRunConsole.KEY)
-    val console = fromHost ?: RustUiBridge.console
+    val console = bridged ?: fromHost
     if (console == null) {
         uiLog.warn("overlay composed without a run console service")
         return
     }
     val state by console.state.collectAsState()
-    LaunchedEffect(fromHost != null, state.visible) {
-        uiLog.info("overlay composed: hostService=${fromHost != null}, visible=${state.visible}")
+    LaunchedEffect(bridged != null, fromHost != null, state.visible) {
+        uiLog.info(
+            "overlay composed: bridge=${bridged != null} host=${fromHost != null} " +
+                "same=${bridged === fromHost} visible=${state.visible}",
+        )
     }
     if (!state.visible) return
 

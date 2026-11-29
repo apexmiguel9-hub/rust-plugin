@@ -20,8 +20,14 @@ The first release targets **arm64-v8a only**. There is no dependency on an insta
 2. Install this plugin's arm64 APK.
 3. In CodeAssist, enable it under Settings → tools → Plugins.
 
-The host IDE is the fork at `apexmiguel9-hub/CodeAssist`, now merged with upstream 3.51.2. GitHub Actions
-builds all three APKs; download the artifacts from each repository's latest successful run.
+The host IDE is the fork at `apexmiguel9-hub/CodeAssist`, now merged with upstream 3.51.2. Ready-to-install
+APKs are published in each repository's Releases:
+
+- IDE: `apexmiguel9-hub/CodeAssist` → `fork-3.51.2`
+- NDK bridge: `apexmiguel9-hub/codeassist-ndk-plugin` → `v1.5.0-rust-bridge`
+- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.0` (built with `rust-toolchain-5d887c9dab38`)
+
+The staged toolchain itself is cached as the prerelease `rust-toolchain-5d887c9dab38` in this repository.
 
 The manifest declares `optionalDependsOn = ["dev.codeassist.ndk"]`, so load order is correct when the NDK
 plugin is present and startup still succeeds when it is not. The command **Rust: toolchain status** reports

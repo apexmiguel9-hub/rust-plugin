@@ -51,7 +51,7 @@ platform linker), then starts it with `linker64 <copy>`. Output goes back to the
 | --- | --- |
 | `librustcwrap.so` | Inserts `--sysroot=<privateDataDir>/rust` and fixes the loader path, then execs real rustc. |
 | `libcargowrap.so` | Fixes `RUSTC`, `RUST_SRC_PATH` and loader path, then execs real cargo. |
-| `librust_analyzer.so` | LSP server, started with `--stdio`. |
+| `librust_analyzer.so` | LSP server, started with no arguments (stdio is the default; `--stdio` is rejected). |
 | `librustlinker.so` | Cargo's linker: builds `<NDK driver> clang @<response> <cargo args>` and execs it. |
 | `librustrun2.so` | Cargo's runner for `run`/tests: copies the built binary from the no-exec project mount into `<privateDataDir>/run/`, then starts that copy with `/system/bin/linker64`. |
 | `librustrun.so` | Earlier runner kept for compatibility: `linker64` directly on the project path, which fails to map an executable segment on FUSE. |

@@ -45,7 +45,8 @@ jobs:
             echo "::warning::No cached toolchain for $tag; building a toolchain-less APK"
           fi
       - name: Build APKs
-        run: ./gradlew assembleRelease --no-daemon
+        # No release keystore is configured in CI, so the installable artifact is the debug variant.
+        run: ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: rust-plugin-apks

@@ -103,7 +103,9 @@ internal class RustRunTask(
 
         val env = mutableMapOf<String, String>(
             "CARGO_TARGET_DIR" to moduleDir.resolve("build/rust/target").toString(),
-            "RUSTFLAGS" to facet.rustflags.joinToString(" "),
+            // The NDK toolchain carries a DT_RPATH that Android's linker reports on every link. Rust then
+            // surfaces that stderr as `#[warn(linker_messages)]`; neither says anything about the user's code.
+            "RUSTFLAGS" to (listOf("-A linker_messages") + facet.rustflags).joinToString(" "),
         )
         if (mode != RustRunMode.CHECK) {
             val plan = tools.linkPlan(facet)

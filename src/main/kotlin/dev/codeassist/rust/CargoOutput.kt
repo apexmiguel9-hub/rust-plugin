@@ -41,8 +41,9 @@ object CargoOutput {
     private fun string(line: String, key: String): String? {
         val at = line.indexOf("\"$key\"")
         if (at < 0) return null
-        var cursor = at + key.length + 2
+        var cursor = at + key.length + 1 // the closing quote of the key
         while (cursor < line.length && line[cursor] != ':') cursor++
+        cursor++ // skip ':'
         while (cursor < line.length && line[cursor].isWhitespace()) cursor++
         if (cursor >= line.length || line[cursor] != '"') return null
         cursor++
@@ -63,8 +64,9 @@ object CargoOutput {
     private fun number(line: String, key: String): Int? {
         val at = line.indexOf("\"$key\"")
         if (at < 0) return null
-        var cursor = at + key.length + 2
+        var cursor = at + key.length + 1 // the closing quote of the key
         while (cursor < line.length && line[cursor] != ':') cursor++
+        cursor++ // skip ':'
         while (cursor < line.length && line[cursor].isWhitespace()) cursor++
         val start = cursor
         while (cursor < line.length && line[cursor].isDigit()) cursor++

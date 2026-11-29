@@ -56,6 +56,9 @@ jobs:
             -e PREFIX=/data/data/com.termux/files/usr \
             termux/termux-docker:aarch64 bash -c '
               set -e
+              # The image points at a stale mirror (Rust 1.99.1); the official repo has the pinned 1.100.0.
+              find "$PREFIX/etc/apt" -type f \( -name 'sources.list' -o -name '*.list' \) -exec \
+                sed -i 's|http://mirror\.mephi\.ru/termux/termux-main|https://packages.termux.dev/apt/termux-main|g' {} + 2>/dev/null || true
               pkg update -y
               pkg install -y rust rust-src rust-analyzer clang patchelf python3 binutils coreutils
               cd /workspace/tools/rust-toolchain

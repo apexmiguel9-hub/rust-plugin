@@ -17,6 +17,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Plugin manifest version matches the APK version
+        run: |
+          manifest_version=$(sed -n 's/^version = "\(.*\)"/\1/p' src/main/res/raw/codeassist_plugin.toml)
+          apk_version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' build.gradle.kts)
+          echo "manifest=$manifest_version apk=$apk_version"
+          test "$manifest_version" = "$apk_version"
       - name: JVM tests
         run: ./gradlew test --no-daemon
 

@@ -121,7 +121,7 @@ done
 # -----------------------------------------------------------------------------------------------------------
 # Native wrappers. These are real executables, not scripts in dataDir.
 # -----------------------------------------------------------------------------------------------------------
-for wrapper in rustcwrap cargowrap rustlinker; do
+for wrapper in rustcwrap cargowrap rustlinker rustrun; do
     clang --target=aarch64-linux-android26 -Os -fPIE -pie \
         -o "$JNI/lib${wrapper}.so" "wrappers/${wrapper}.c"
     chmod 0755 "$JNI/lib${wrapper}.so"

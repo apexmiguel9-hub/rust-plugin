@@ -25,9 +25,9 @@ APKs are published in each repository's Releases:
 
 - IDE: `apexmiguel9-hub/CodeAssist` → `fork-3.51.2`
 - NDK bridge: `apexmiguel9-hub/codeassist-ndk-plugin` → `v1.5.0-rust-bridge`
-- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.1` (built with `rust-toolchain-5d887c9dab38`)
+- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.2` (built with `rust-toolchain-5a52a59bbe2e`)
 
-The staged toolchain itself is cached as the prerelease `rust-toolchain-5d887c9dab38` in this repository.
+The staged toolchain itself is cached as the prerelease `rust-toolchain-5a52a59bbe2e` in this repository.
 
 The manifest declares `optionalDependsOn = ["dev.codeassist.ndk"]`, so load order is correct when the NDK
 plugin is present and startup still succeeds when it is not. The command **Rust: toolchain status** reports
@@ -45,6 +45,7 @@ asset, `assets/rust-toolchain.zip`, unpacked once into `<privateDataDir>/rust/`.
 | `libcargowrap.so` | Fixes `RUSTC`, `RUST_SRC_PATH` and loader path, then execs real cargo. |
 | `librust_analyzer.so` | LSP server, started with `--stdio`. |
 | `librustlinker.so` | Cargo's linker: builds `<NDK driver> clang @<response> <cargo args>` and execs it. |
+| `librustrun.so` | Cargo's runner for `run`/tests: loads the built binary through `/system/bin/linker64`, since Android 10+ forbids `execve()` of app-written files. |
 
 `rustc`, `cargo` and `rust-analyzer` ship with an absolute Termux `RUNPATH`. The staging script rewrites it
 to `$ORIGIN` and also passes `LD_LIBRARY_PATH`, so no host path is assumed. Versioned SONAMEs that Android's

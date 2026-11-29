@@ -61,6 +61,8 @@ jobs:
               cd /workspace/tools/rust-toolchain
               bash build-rust-toolchain.sh
             '
+      - name: Normalize staged file permissions
+        run: chmod -R a+rX tools/rust-toolchain/build/out
       - name: Archive
         run: |
           cd tools/rust-toolchain/build/out

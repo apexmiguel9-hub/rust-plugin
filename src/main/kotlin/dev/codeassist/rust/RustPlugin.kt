@@ -29,10 +29,11 @@ class RustPlugin : Plugin {
 
     override fun register(reg: PluginRegistration) {
         services = reg.appServices
-        // Published once for both tiers: the engine writes Cargo's transcript here, the UI overlay reads it.
-        reg.service(RustRunConsole.KEY, ServiceScopeLevel.APPLICATION) { RustRunConsole() }
+        // Published once for both tiers: Cargo runs in the build process and the overlay in the main one, so
+        // both resolve the same on-disk transcript under this shared data directory.
+        RustRunConsole.configure(reg.dataDir)
+        reg.service(RustRunConsole.KEY, ServiceScopeLevel.APPLICATION) { RustRunConsole(reg.dataDir) }
         val runConsole = services.getService(RustRunConsole.KEY)
-        RustUiBridge.console = runConsole
         val toolchain = RustToolchain(reg = reg, log = log, services = services)
 
         // Routing and language intelligence. The host turns LSP publishDiagnostics into editor markers;
@@ -80,7 +81,6 @@ class RustPlugin : Plugin {
     }
 
     override fun dispose() {
-        RustUiBridge.console = null
         RustState.nativeDirs = emptyMap()
         RustLanguageServerDefinition.toolchain = null
     }

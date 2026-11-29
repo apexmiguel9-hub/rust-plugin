@@ -22,7 +22,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +41,7 @@ import dev.ide.plugin.ui.UiContext
 import dev.ide.plugin.ui.UiPlugin
 import dev.ide.plugin.ui.UiRegistration
 import dev.ide.platform.log.Log
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 private val uiLog = Log.logger("RustUi", RustPlugin.ID)
@@ -96,22 +96,19 @@ class RustUiPlugin : UiPlugin {
 }
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 private fun RustRunOverlay(ctx: UiContext) {
-    // Prefer the engine's own instance. The host lookup normally returns it too, but if it resolves a
-    // different container the bridge still renders the transcript the Cargo task actually wrote.
-    val bridged = RustUiBridge.console
-    val fromHost = ctx.service(RustRunConsole.KEY)
-    val console = bridged ?: fromHost
-    if (console == null) {
-        uiLog.warn("overlay composed without a run console service")
-        return
+    // Cargo runs in the build process; this overlay composes in the main one. The shared state file is the
+    // only thing both can see, so poll it instead of holding a StateFlow from the wrong process.
+    var state by remember { mutableStateOf(RustRunConsole.readSnapshot()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            state = RustRunConsole.readSnapshot()
+            delay(200)
+        }
     }
-    val state by console.state.collectAsState()
-    LaunchedEffect(bridged != null, fromHost != null, state.visible) {
-        uiLog.info(
-            "overlay composed: bridge=${bridged != null} host=${fromHost != null} " +
-                "same=${bridged === fromHost} visible=${state.visible}",
-        )
+    LaunchedEffect(state.visible, state.running, state.ok) {
+        uiLog.info("overlay snapshot: visible=${state.visible} running=${state.running} ok=${state.ok}")
     }
     if (!state.visible) return
 
@@ -147,7 +144,7 @@ private fun RustRunOverlay(ctx: UiContext) {
                     if (status.isNotBlank()) {
                         Text(status, style = MaterialTheme.typography.labelSmall)
                     }
-                    IconButton(onClick = { console.dismiss() }) { Text("✕") }
+                    IconButton(onClick = { RustRunConsole.clearFromUi() }) { Text("✕") }
                 }
 
                 Text("Salida:", style = MaterialTheme.typography.labelMedium)
@@ -179,7 +176,7 @@ private fun RustRunOverlay(ctx: UiContext) {
                     Button(
                         onClick = {
                             if (input.isNotBlank()) {
-                                console.sendInput(input)
+                                RustRunConsole.writeInput(input)
                                 input = ""
                             }
                         },

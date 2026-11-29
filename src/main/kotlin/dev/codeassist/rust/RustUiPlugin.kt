@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +41,10 @@ import dev.ide.plugin.ui.SyntaxStyle
 import dev.ide.plugin.ui.UiContext
 import dev.ide.plugin.ui.UiPlugin
 import dev.ide.plugin.ui.UiRegistration
+import dev.ide.platform.log.Log
 import kotlin.math.roundToInt
+
+private val uiLog = Log.logger("RustUi", RustPlugin.ID)
 
 /**
  * The UI facet: syntax, the file icon, and the floating Run console.
@@ -93,8 +97,16 @@ class RustUiPlugin : UiPlugin {
 
 @Composable
 private fun RustRunOverlay(ctx: UiContext) {
-    val console = ctx.service(RustRunConsole.KEY) ?: return
+    val fromHost = ctx.service(RustRunConsole.KEY)
+    val console = fromHost ?: RustUiBridge.console
+    if (console == null) {
+        uiLog.warn("overlay composed without a run console service")
+        return
+    }
     val state by console.state.collectAsState()
+    LaunchedEffect(fromHost != null, state.visible) {
+        uiLog.info("overlay composed: hostService=${fromHost != null}, visible=${state.visible}")
+    }
     if (!state.visible) return
 
     var input by remember { mutableStateOf("") }
@@ -152,7 +164,7 @@ private fun RustRunOverlay(ctx: UiContext) {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    label = { Text("Entrada") },
+                    label = { Text("input:") },
                     singleLine = true,
                     enabled = state.acceptingInput,
                     modifier = Modifier.fillMaxWidth(),

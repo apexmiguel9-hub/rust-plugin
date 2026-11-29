@@ -1,6 +1,7 @@
 package dev.codeassist.rust
 
 import dev.ide.platform.ServiceKey
+import dev.ide.platform.log.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -35,6 +36,7 @@ class RustRunConsole {
         synchronized(lock) { stdin = null }
         _state.value = Snapshot(visible = true, title = title, running = true, acceptingInput = false)
         if (acceptsInput) _state.update { it.copy(acceptingInput = true) }
+        log.info("run console begin: $title (input=$acceptsInput)")
     }
 
     /** Called from Cargo's stdout drain thread, so it must stay cheap and thread-safe. */
@@ -78,6 +80,7 @@ class RustRunConsole {
     fun finish(ok: Boolean) {
         synchronized(lock) { stdin = null }
         _state.update { it.copy(running = false, acceptingInput = false, ok = ok) }
+        log.info("run console finish: ok=$ok outputChars=${_state.value.output.length}")
     }
 
     fun dismiss() {
@@ -91,5 +94,18 @@ class RustRunConsole {
     companion object {
         val KEY: ServiceKey<RustRunConsole> = ServiceKey("dev.codeassist.rust.runConsole")
         private const val MAX_CHARS = 8_000
+        private val log = Log.logger("RustConsole", RustPlugin.ID)
     }
+}
+
+/**
+ * Same-instance fallback for the UI facet.
+ *
+ * The host normally hands the overlay the console through `UiContext.service`. Keeping one volatile reference
+ * here too means a host whose UI service lookup resolves against a different container still renders the
+ * transcript the engine actually wrote, instead of silently drawing nothing.
+ */
+object RustUiBridge {
+    @Volatile
+    var console: RustRunConsole? = null
 }

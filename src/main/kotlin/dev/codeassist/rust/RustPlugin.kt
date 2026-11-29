@@ -32,6 +32,7 @@ class RustPlugin : Plugin {
         // Published once for both tiers: the engine writes Cargo's transcript here, the UI overlay reads it.
         reg.service(RustRunConsole.KEY, ServiceScopeLevel.APPLICATION) { RustRunConsole() }
         val runConsole = services.getService(RustRunConsole.KEY)
+        RustUiBridge.console = runConsole
         val toolchain = RustToolchain(reg = reg, log = log, services = services)
 
         // Routing and language intelligence. The host turns LSP publishDiagnostics into editor markers;
@@ -79,6 +80,7 @@ class RustPlugin : Plugin {
     }
 
     override fun dispose() {
+        RustUiBridge.console = null
         RustState.nativeDirs = emptyMap()
         RustLanguageServerDefinition.toolchain = null
     }

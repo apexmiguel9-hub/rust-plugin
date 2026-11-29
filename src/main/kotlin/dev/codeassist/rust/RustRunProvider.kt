@@ -129,8 +129,10 @@ internal class RustRunTask(
             env,
             checkCanceled = { ctx.checkCanceled() },
             onLine = { line ->
-                if (line.isNotBlank()) ctx.logger()(line)
-                if (floating) console.append(line)
+                if (line.isNotBlank() && !isToolchainNoise(line)) {
+                    ctx.logger()(line)
+                    if (floating) console.append(line)
+                }
             },
             console = if (floating) console else null,
         )
@@ -139,6 +141,10 @@ internal class RustRunTask(
         return if (result.ok) TaskResult.Success else TaskResult.Failed(result.output.take(300))
     }
 }
+
+/** Android's loader complains about the toolchain's legacy DT_RPATH on every exec; it is not user output. */
+private fun isToolchainNoise(line: String): Boolean =
+    line.contains("WARNING: linker: Warning:") || line.contains("unused DT entry: DT_RPATH")
 
 internal class SingleTaskGraph(private val task: Task) : TaskGraph {
     override val tasks: List<Task> = listOf(task)

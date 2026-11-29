@@ -92,6 +92,7 @@ class RustToolchain(
     }
 
     /** Unpack one named archive; a classloader can open an entry but cannot list a directory. */
+    @OptIn(kotlin.io.path.ExperimentalPathApi::class)
     private fun unpackAssets() {
         val versionStream: InputStream = javaClass.classLoader?.getResourceAsStream(ASSET_VERSION)
             ?: throw IllegalStateException("$ASSET_VERSION is not packaged in this plugin")

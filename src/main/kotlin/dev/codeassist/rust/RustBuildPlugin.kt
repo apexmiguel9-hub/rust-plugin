@@ -22,7 +22,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.stream.Collectors
+import kotlin.io.path.createDirectories
 import kotlin.io.path.extension
+import kotlin.io.path.writeText
 
 /** Adds Cargo check/build tasks to modules carrying a [RustFacet] and folds cdylibs into the APK. */
 class RustBuildPlugin(
@@ -81,14 +83,14 @@ class RustBuildPlugin(
                 log.info("this IDE cannot package build-directory native libraries; Rust also writes src/main/jniLibs")
                 false
             }
-            RustState.nativeDirs[module.name] = if (declared) {
+            RustState.nativeDirs = RustState.nativeDirs + (module.name to if (declared) {
                 listOf(buildDir.resolve("jniLibs"))
             } else {
                 listOf(
                     buildDir.resolve("jniLibs"),
                     moduleDir.resolve("src/main/jniLibs"),
                 )
-            }
+            })
 
             config.tasks.named(TaskName(":${module.name}:mergeNativeLibs${variant.replaceFirstChar { it.uppercase() }}"))
                 .configure { dependsOn(buildName) }

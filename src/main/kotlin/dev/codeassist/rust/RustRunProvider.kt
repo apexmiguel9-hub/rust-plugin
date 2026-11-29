@@ -1,0 +1,127 @@
+package dev.codeassist.rust
+
+import dev.ide.build.BuildConfiguration
+import dev.ide.build.BuildContext
+import dev.ide.build.RunAction
+import dev.ide.build.RunTaskProvider
+import dev.ide.build.RunTaskSpec
+import dev.ide.build.Task
+import dev.ide.build.TaskContext
+import dev.ide.build.TaskGraph
+import dev.ide.build.TaskInputs
+import dev.ide.build.TaskInputsImpl
+import dev.ide.build.TaskName
+import dev.ide.build.TaskOutputs
+import dev.ide.build.TaskOutputsImpl
+import dev.ide.build.TaskResult
+import dev.ide.model.Module
+import dev.ide.platform.log.Logger
+import java.nio.file.Paths
+
+/** Run entries for Cargo programs: run, test and a plain check that never needs a linker plan. */
+class RustRunTaskProvider(
+    private val toolchain: () -> RustToolchain?,
+    private val log: Logger,
+) : RunTaskProvider {
+
+    override fun tasksFor(module: Module): List<RunTaskSpec> {
+        val facet = module.facets.get(RUST_FACET_KEY) ?: return emptyList()
+        val items = mutableListOf(
+            RunTaskSpec("rust:check:${module.name}", "Rust: cargo check (${module.name})", "build"),
+        )
+        if (facet.crateType == CrateType.BIN) {
+            items += RunTaskSpec("rust:run:${module.name}", "Rust: cargo run (${module.name})", "run")
+        }
+        items += RunTaskSpec("rust:test:${module.name}", "Rust: cargo test (${module.name})", "test")
+        return items
+    }
+
+    override fun actionFor(spec: RunTaskSpec, project: dev.ide.model.Project, module: Module, ctx: BuildContext): RunAction? {
+        val facet = module.facets.get(RUST_FACET_KEY) ?: return null
+        val mode = when {
+            spec.id.startsWith("rust:check:") -> RustRunMode.CHECK
+            spec.id.startsWith("rust:run:") -> RustRunMode.RUN
+            spec.id.startsWith("rust:test:") -> RustRunMode.TEST
+            else -> return null
+        }
+        val taskName = TaskName(":${module.name}:${spec.id.replace(':', '_')}")
+        val task = RustRunTask(taskName, module, facet, mode, toolchain, log)
+        return RunAction(
+            header = spec.label,
+            graph = SingleTaskGraph(task),
+            banner = "Rust ${mode.name.lowercase()} — ${module.name}",
+        )
+    }
+}
+
+enum class RustRunMode { CHECK, RUN, TEST }
+
+internal class RustRunTask(
+    override val name: TaskName,
+    private val module: Module,
+    private val facet: RustFacet,
+    private val mode: RustRunMode,
+    private val toolchain: () -> RustToolchain?,
+    private val log: Logger,
+) : Task {
+
+    private val moduleDir get() = Paths.get(module.dir.path)
+
+    override val inputs: TaskInputs
+        get() = TaskInputsImpl().apply {
+            property("facet", RustFacetCodec.encode(facet).toString())
+            property("mode", mode.name)
+        }
+
+    override val outputs: TaskOutputs get() = TaskOutputsImpl()
+
+    override suspend fun execute(ctx: TaskContext): TaskResult {
+        ctx.checkCanceled()
+        val tools = toolchain() ?: return TaskResult.Failed("no Rust toolchain in this plugin")
+        val prepared = tools.prepare()
+        if (prepared is RustToolchain.Status.Unavailable) return TaskResult.Failed(prepared.reason)
+
+        val args = buildList {
+            when (mode) {
+                RustRunMode.CHECK -> add("check")
+                RustRunMode.RUN -> add("run")
+                RustRunMode.TEST -> add("test")
+            }
+            add("--target")
+            add(facet.target)
+            if (facet.profile == "release" && mode != RustRunMode.CHECK) add("--release")
+            if (facet.features.isNotEmpty()) {
+                add("--features")
+                add(facet.features.joinToString(","))
+            }
+            addAll(facet.cargoArgs)
+        }
+        val command = tools.cargoCommand(*args.toTypedArray())
+            ?: return TaskResult.Failed("cargo wrapper is missing from this plugin")
+
+        val env = mutableMapOf<String, String>(
+            "CARGO_TARGET_DIR" to moduleDir.resolve("build/rust/target").toString(),
+            "RUSTFLAGS" to facet.rustflags.joinToString(" "),
+        )
+        if (mode != RustRunMode.CHECK) {
+            val plan = tools.linkPlan(facet)
+                ?: return TaskResult.Failed(
+                    "Rust ${mode.name.lowercase()} needs the NDK plugin's clang service " +
+                        "(dev.codeassist.ndk 1.5.0+).",
+                )
+            tools.writeCargoConfig(moduleDir, plan, facet.target)
+            plan.environment.forEach { (key, value) -> env[key] = value }
+        }
+
+        val result = tools.execute(command, moduleDir, env, checkCanceled = { ctx.checkCanceled() })
+        result.output.lineSequence().forEach { line -> if (line.isNotBlank()) ctx.logger()(line) }
+        ctx.logger()("rust: cargo ${mode.name.lowercase()} exited ${if (result.ok) "0" else "non-zero"}")
+        return if (result.ok) TaskResult.Success else TaskResult.Failed(result.output.take(300))
+    }
+}
+
+internal class SingleTaskGraph(private val task: Task) : TaskGraph {
+    override val tasks: List<Task> = listOf(task)
+    override fun dependencies(t: Task): List<Task> = emptyList()
+    override fun topologicalLevels(): List<List<Task>> = listOf(tasks)
+}

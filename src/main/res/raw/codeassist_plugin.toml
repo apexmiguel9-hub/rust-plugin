@@ -1,0 +1,22 @@
+[plugin]
+id = "dev.codeassist.rust"
+name = "Rust"
+version = "0.1.0"
+apiVersion = 4
+description = "Edit Rust with rust-analyzer, run Cargo check/build/test on the device, link through the NDK plugin's clang, and package cdylib/JNI libraries into APKs. arm64-v8a first."
+entryPoints = ["dev.codeassist.rust.RustPlugin"]
+uiEntryPoints = ["dev.codeassist.rust.RustUiPlugin"]
+# Load after the NDK plugin when it is installed, so its APPLICATION-scoped toolchain service is already
+# registered. Optional: without it, Cargo check and rust-analyzer still work and only linking is disabled.
+optionalDependsOn = ["dev.codeassist.ndk"]
+capabilities = [
+    "ui.action",
+    "ui.editorLanguage",
+    "lang.backend",
+    "lang.server",
+    "build.task",
+    "build.runTask",
+    "model.facet",
+    "model.moduleType",
+]
+minHostVersion = "3.50.0"

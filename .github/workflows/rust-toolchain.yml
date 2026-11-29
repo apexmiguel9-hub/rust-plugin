@@ -1,0 +1,70 @@
+name: Rust toolchain
+
+# The toolchain is ~300 MB of binaries. Build it once per identity (pinned rustc + staging scripts) and keep
+# it as a prerelease; every plugin build downloads that one archive instead of rebuilding it.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/rust-toolchain/**"
+
+permissions:
+  contents: write
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        run: echo "key=$(bash tools/rust-toolchain/toolchain-key.sh)" >> "$GITHUB_OUTPUT"
+
+  exists:
+    needs: key
+    runs-on: ubuntu-latest
+    outputs:
+      exists: ${{ steps.check.outputs.exists }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="rust-toolchain-${{ needs.key.outputs.key }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: [key, exists]
+    if: needs.exists.outputs.exists != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Termux packages are Bionic-linked, so they need Termux's rootfs even on a Linux runner. QEMU lets an
+      # amd64 host run the aarch64 rootfs whose rustc/rust-std match the plugin's first ABI.
+      - uses: docker/setup-qemu-action@v3
+      - name: Stage the toolchain in Termux
+        run: |
+          docker run --rm --platform linux/arm64 \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            -e PREFIX=/data/data/com.termux/files/usr \
+            termux/termux-docker:aarch64 bash -c '
+              set -e
+              pkg update -y
+              pkg install -y rust rust-src rust-analyzer clang patchelf python3 binutils coreutils
+              cd /workspace/tools/rust-toolchain
+              ./build-rust-toolchain.sh
+            '
+      - name: Archive
+        run: |
+          cd tools/rust-toolchain/build/out
+          tar -czf "$GITHUB_WORKSPACE/rust-toolchain.tar.gz" jniLibs assets
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: rust-toolchain-${{ needs.key.outputs.key }}
+          prerelease: true
+          files: rust-toolchain.tar.gz

@@ -60,9 +60,9 @@ jobs:
               pkg install -y rust rust-src rust-analyzer clang patchelf python3 binutils coreutils
               cd /workspace/tools/rust-toolchain
               bash build-rust-toolchain.sh
+              # The host runner cannot chmod files the container created; do it here so tar can read them.
+              chmod -R a+rX build/out
             '
-      - name: Normalize staged file permissions
-        run: chmod -R a+rX tools/rust-toolchain/build/out
       - name: Archive
         run: |
           cd tools/rust-toolchain/build/out

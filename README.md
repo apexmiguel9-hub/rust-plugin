@@ -15,9 +15,13 @@ The first release targets **arm64-v8a only**. There is no dependency on an insta
 
 ## Install
 
-1. Install/update **CodeAssist NDK 1.5.0+** (`dev.codeassist.ndk`). Optional, but required for linking.
+1. Install/update **CodeAssist NDK 1.5.0+** (`dev.codeassist.ndk`). Optional, but required for linking. Use the
+   fork at `apexmiguel9-hub/codeassist-ndk-plugin`; it exports the toolchain service this plugin binds to.
 2. Install this plugin's arm64 APK.
 3. In CodeAssist, enable it under Settings → tools → Plugins.
+
+The host IDE is the fork at `apexmiguel9-hub/CodeAssist`, now merged with upstream 3.51.2. GitHub Actions
+builds all three APKs; download the artifacts from each repository's latest successful run.
 
 The manifest declares `optionalDependsOn = ["dev.codeassist.ndk"]`, so load order is correct when the NDK
 plugin is present and startup still succeeds when it is not. The command **Rust: toolchain status** reports

@@ -48,6 +48,7 @@ class RustToolchain(
     private val nativeDir: Path? get() = reg.nativeLibraryDir
     private val cargoWrap: Path? get() = reg.nativeLibrary(CARGO_WRAPPER)
     private val rustcWrap: Path? get() = reg.nativeLibrary(RUSTC_WRAPPER)
+    private val rustdocWrap: Path? get() = reg.nativeLibrary(RUSTDOC_WRAPPER)
     private val analyzer: Path? get() = reg.nativeLibrary(ANALYZER_LIB)
     private val linkerWrap: Path? get() = reg.nativeLibrary(LINKER_WRAPPER)
     private val runWrap: Path? get() = reg.nativeLibrary(RUN_WRAPPER)
@@ -151,6 +152,9 @@ class RustToolchain(
             // The wrapper inserts --sysroot and the response file env itself; these make RUSTC/CARGO
             // discoverable by build scripts that inspect them.
             rustcWrap?.let { put("RUSTC", it.toString()) }
+            // Cargo invokes rustdoc for doc tests; without this it looks for a `rustdoc` binary in PATH and
+            // fails with ENOENT even though the staged librustdoc.so is right beside rustc.
+            rustdocWrap?.let { put("RUSTDOC", it.toString()) }
             cargoWrap?.let { put("CARGO", it.toString()) }
         }
     }
@@ -351,6 +355,7 @@ class RustToolchain(
 
     companion object {
         const val RUSTC_WRAPPER = "rustcwrap"
+        const val RUSTDOC_WRAPPER = "rustdocwrap"
         const val CARGO_WRAPPER = "cargowrap"
         const val ANALYZER_LIB = "rust_analyzer"
         const val LINKER_WRAPPER = "rustlinker"

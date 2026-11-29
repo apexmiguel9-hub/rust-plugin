@@ -41,13 +41,16 @@ int main(int argc, char **argv) {
     prepend_library_path(dir);
 
     char rustc[PATH_MAX];
+    char rustdoc[PATH_MAX];
     char src[PATH_MAX];
     char cargo[PATH_MAX];
     snprintf(rustc, sizeof(rustc), "%s/librustcwrap.so", dir);
+    snprintf(rustdoc, sizeof(rustdoc), "%s/librustdocwrap.so", dir);
     snprintf(src, sizeof(src), "%s/lib/rustlib/src/rust/library", sysroot);
     snprintf(cargo, sizeof(cargo), "%s/libcargo.so", dir);
 
     setenv("RUSTC", rustc, 1);
+    setenv("RUSTDOC", rustdoc, 1);
     if (!getenv("RUST_SRC_PATH")) setenv("RUST_SRC_PATH", src, 1);
 
     char **child = calloc((size_t)argc + 2, sizeof(char *));

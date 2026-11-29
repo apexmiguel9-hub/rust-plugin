@@ -49,6 +49,7 @@ copy_exec() {
 }
 
 copy_exec rustc librustc.so
+copy_exec rustdoc librustdoc.so
 copy_exec cargo libcargo.so
 copy_exec rust-analyzer librust_analyzer.so
 copy_exec rustfmt librustfmt.so
@@ -121,7 +122,7 @@ done
 # -----------------------------------------------------------------------------------------------------------
 # Native wrappers. These are real executables, not scripts in dataDir.
 # -----------------------------------------------------------------------------------------------------------
-for wrapper in rustcwrap cargowrap rustlinker rustrun; do
+for wrapper in rustcwrap rustdocwrap cargowrap rustlinker rustrun; do
     clang --target=aarch64-linux-android26 -Os -fPIE -pie \
         -o "$JNI/lib${wrapper}.so" "wrappers/${wrapper}.c"
     chmod 0755 "$JNI/lib${wrapper}.so"

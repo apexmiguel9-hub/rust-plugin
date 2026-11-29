@@ -1,5 +1,6 @@
 package dev.codeassist.rust
 
+import dev.ide.build.AlwaysRun
 import dev.ide.build.BuildConfiguration
 import dev.ide.build.BuildContext
 import dev.ide.build.RunAction
@@ -65,7 +66,9 @@ internal class RustRunTask(
     private val toolchain: () -> RustToolchain?,
     private val log: Logger,
     private val console: RustRunConsole,
-) : Task {
+) : Task, AlwaysRun {
+    // A Run/test action is an event, not a build artifact. Without AlwaysRun the host's fingerprint cache
+    // marks the second identical invocation UP-TO-DATE, so the floating console never opens again.
 
     private val moduleDir get() = Paths.get(module.dir.path)
 
@@ -108,7 +111,11 @@ internal class RustRunTask(
             "RUSTFLAGS" to (listOf("-A linker_messages") + facet.rustflags).joinToString(" "),
         )
         if (mode != RustRunMode.CHECK) {
-            val plan = tools.linkPlan(facet)
+            // `cargo test` links a test *harness executable* even for a cdylib crate. The shared response file
+            // carries `-shared`, so using it here produced an SO with no entry point and the harness died with
+            // SIGSEGV before printing a single test. Link tests with the executable response file instead.
+            val linkFacet = if (mode == RustRunMode.TEST) facet.copy(crateType = CrateType.BIN) else facet
+            val plan = tools.linkPlan(linkFacet)
                 ?: return TaskResult.Failed(
                     "Rust ${mode.name.lowercase()} needs the NDK plugin's clang service " +
                         "(dev.codeassist.ndk 1.5.0+).",

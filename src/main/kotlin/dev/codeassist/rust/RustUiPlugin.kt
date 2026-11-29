@@ -188,6 +188,12 @@ private fun RustRunOverlay(ctx: UiContext) {
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
+                if (!state.acceptingInput && state.output.isNotBlank()) {
+                    Text(
+                        "Para enviar otra línea, vuelve a ejecutar la tarea.",
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
             }
         }
     }

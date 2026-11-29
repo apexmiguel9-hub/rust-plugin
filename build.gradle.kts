@@ -8,6 +8,8 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.android.application)
+    // Needed by the floating run-console overlay in the UI facet. The runtime comes off the IDE at load time.
+    alias(libs.plugins.kotlin.compose)
 }
 
 /** Where `build-rust-toolchain.sh` put its output. Override with `-Prust.toolchain.dir=…`. */
@@ -32,8 +34,8 @@ android {
         // The IDE's own floor: this code runs inside the IDE's process.
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.1.5"
+        versionCode = 7
+        versionName = "0.1.6"
     }
 
     signingConfigs {
@@ -115,6 +117,7 @@ dependencies {
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.kotlinx.coroutines.core)
     testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation("com.github.tyron12233.CodeAssist:plugin-api")
     testImplementation("com.github.tyron12233.CodeAssist:build-api")

@@ -22,6 +22,7 @@ import java.nio.file.Paths
 class RustRunTaskProvider(
     private val toolchain: () -> RustToolchain?,
     private val log: Logger,
+    private val console: RustRunConsole,
 ) : RunTaskProvider {
 
     override fun tasksFor(module: Module): List<RunTaskSpec> {
@@ -45,7 +46,7 @@ class RustRunTaskProvider(
             else -> return null
         }
         val taskName = TaskName(":${module.name}:${spec.id.replace(':', '_')}")
-        val task = RustRunTask(taskName, module, facet, mode, toolchain, log)
+        val task = RustRunTask(taskName, module, facet, mode, toolchain, log, console)
         return RunAction(
             header = spec.label,
             graph = SingleTaskGraph(task),
@@ -63,6 +64,7 @@ internal class RustRunTask(
     private val mode: RustRunMode,
     private val toolchain: () -> RustToolchain?,
     private val log: Logger,
+    private val console: RustRunConsole,
 ) : Task {
 
     private val moduleDir get() = Paths.get(module.dir.path)
@@ -113,8 +115,24 @@ internal class RustRunTask(
             plan.environment.forEach { (key, value) -> env[key] = value }
         }
 
-        val result = tools.execute(command, moduleDir, env, checkCanceled = { ctx.checkCanceled() })
-        result.output.lineSequence().forEach { line -> if (line.isNotBlank()) ctx.logger()(line) }
+        // `check` stays in the normal build console; `run`/`test` also get the floating panel because their
+        // output is what the user actually wants to read and, for interactive programs, write into.
+        val floating = mode != RustRunMode.CHECK
+        if (floating) {
+            console.begin("Rust ${mode.name.lowercase()} — ${module.name}", acceptsInput = true)
+        }
+        val result = tools.execute(
+            command,
+            moduleDir,
+            env,
+            checkCanceled = { ctx.checkCanceled() },
+            onLine = { line ->
+                if (line.isNotBlank()) ctx.logger()(line)
+                if (floating) console.append(line)
+            },
+            console = if (floating) console else null,
+        )
+        if (floating) console.finish(result.ok)
         ctx.logger()("rust: cargo ${mode.name.lowercase()} exited ${if (result.ok) "0" else "non-zero"}")
         return if (result.ok) TaskResult.Success else TaskResult.Failed(result.output.take(300))
     }

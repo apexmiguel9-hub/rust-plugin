@@ -267,17 +267,21 @@ class RustToolchain(
         extraEnv: Map<String, String> = emptyMap(),
         timeoutSeconds: Long = 900,
         checkCanceled: () -> Unit,
+        onLine: (String) -> Unit = {},
+        console: RustRunConsole? = null,
     ): CommandResult {
         if (workingDir.toFile().exists().not()) {
             return CommandResult(false, "working directory does not exist: $workingDir")
         }
+        var stdin: java.io.OutputStream? = null
         return try {
             val builder = ProcessBuilder(command)
                 .directory(workingDir.toFile())
                 .redirectErrorStream(true)
             (environment() + extraEnv).forEach { (key, value) -> builder.environment()[key] = value }
             val process = builder.start()
-            process.outputStream.close()
+            stdin = process.outputStream
+            if (console != null) console.attachStdin(stdin!!) else stdin!!.close()
 
             val collected = StringBuilder()
             val reader = Thread {
@@ -285,6 +289,7 @@ class RustToolchain(
                     process.inputStream.bufferedReader(StandardCharsets.UTF_8).useLines { lines ->
                         lines.forEach { line ->
                             synchronized(collected) { collected.appendLine(line) }
+                            onLine(line)
                         }
                     }
                 } catch (_: Throwable) {
@@ -313,6 +318,9 @@ class RustToolchain(
         } catch (t: Throwable) {
             log.warn("could not run ${command.firstOrNull()}", t)
             CommandResult(false, t.message ?: t.toString())
+        } finally {
+            console?.detachStdin()
+            stdin?.let { runCatching { it.close() } }
         }
     }
 

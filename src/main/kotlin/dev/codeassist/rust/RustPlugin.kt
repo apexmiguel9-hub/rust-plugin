@@ -9,6 +9,7 @@ import dev.ide.model.FACET_CODEC_EP
 import dev.ide.model.ModuleTypeExtensionPoint
 import dev.ide.model.template.ProjectTemplateExtensionPoint
 import dev.ide.platform.ServiceLookup
+import dev.ide.platform.ServiceScopeLevel
 import dev.ide.platform.log.Log
 import dev.ide.plugin.Plugin
 import dev.ide.plugin.PluginRegistration
@@ -28,6 +29,9 @@ class RustPlugin : Plugin {
 
     override fun register(reg: PluginRegistration) {
         services = reg.appServices
+        // Published once for both tiers: the engine writes Cargo's transcript here, the UI overlay reads it.
+        reg.service(RustRunConsole.KEY, ServiceScopeLevel.APPLICATION) { RustRunConsole() }
+        val runConsole = services.getService(RustRunConsole.KEY)
         val toolchain = RustToolchain(reg = reg, log = log, services = services)
 
         // Routing and language intelligence. The host turns LSP publishDiagnostics into editor markers;
@@ -47,7 +51,7 @@ class RustPlugin : Plugin {
 
         // Build and Run. Both receive the toolchain by supplier so no filesystem work happens in register().
         reg.register(BUILD_PLUGIN_EP, RustBuildPlugin({ toolchain }, log))
-        reg.register(RUN_TASK_PROVIDER_EP, RustRunTaskProvider({ toolchain }, log))
+        reg.register(RUN_TASK_PROVIDER_EP, RustRunTaskProvider({ toolchain }, log, runConsole))
 
         reg.register(
             dev.ide.plugin.action.UI_ACTION_EP,

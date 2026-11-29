@@ -11,7 +11,10 @@ facet; nothing in the host's bottom tabs changes.
   `test` really execute: the runner stages the fresh binary into the plugin's private internal storage before
   handing it to the platform linker, so `println!` and test results appear in the Run console.
 - **Packaging:** a `cdylib` is copied into the module's Android native-library merge as
-  `lib<name>.so`; a binary is left under `build/rust/target/<target>/<profile>/` and can run in the Run console.
+  `lib<name>.so`; a binary is left under `build/rust/target/<target>/<profile>/`.
+- **Run console:** `cargo run` and `cargo test` also show a draggable floating card (plugin `Overlay`) with
+  `Salida` and `Entrada`. The input line is forwarded to the running program's stdin while it is alive.
+  `cargo check` stays in the normal build console.
 - **Templates:** Rust console app, Rust JNI library, and an experimental Slint app hidden behind a flag.
 
 The first release targets **arm64-v8a only**. There is no dependency on an installed Termux.
@@ -28,7 +31,7 @@ APKs are published in each repository's Releases:
 
 - IDE: `apexmiguel9-hub/CodeAssist` → `fork-3.51.2`
 - NDK bridge: `apexmiguel9-hub/codeassist-ndk-plugin` → `v1.5.0-rust-bridge`
-- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.5` (built with `rust-toolchain-5a52a59bbe2e`)
+- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.6` (built with `rust-toolchain-5a52a59bbe2e`)
 
 The staged toolchain itself is cached as the prerelease `rust-toolchain-5a52a59bbe2e` in this repository.
 

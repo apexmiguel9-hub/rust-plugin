@@ -6,6 +6,7 @@ import dev.ide.platform.notify.ProgressHandle
 import dev.ide.platform.notify.UserMessages
 import dev.ide.platform.notify.USER_MESSAGES
 import dev.ide.plugin.PluginRegistration
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
@@ -274,19 +275,21 @@ class RustToolchain(
             return CommandResult(false, "working directory does not exist: $workingDir")
         }
         var stdin: java.io.OutputStream? = null
+        var process: Process? = null
         return try {
             val builder = ProcessBuilder(command)
                 .directory(workingDir.toFile())
                 .redirectErrorStream(true)
             (environment() + extraEnv).forEach { (key, value) -> builder.environment()[key] = value }
-            val process = builder.start()
-            stdin = process.outputStream
+            val started = builder.start()
+            process = started
+            stdin = started.outputStream
             if (console != null) console.attachStdin(stdin!!) else stdin!!.close()
 
             val collected = StringBuilder()
             val reader = Thread {
                 try {
-                    process.inputStream.bufferedReader(StandardCharsets.UTF_8).useLines { lines ->
+                    started.inputStream.bufferedReader(StandardCharsets.UTF_8).useLines { lines ->
                         lines.forEach { line ->
                             synchronized(collected) { collected.appendLine(line) }
                             onLine(line)
@@ -299,22 +302,27 @@ class RustToolchain(
 
             val deadline = System.currentTimeMillis() + timeoutSeconds * 1000
             var timedOut = false
-            while (process.isAlive) {
+            while (started.isAlive) {
                 checkCanceled()
                 if (System.currentTimeMillis() > deadline) {
                     timedOut = true
-                    process.destroyForcibly()
+                    started.destroyForcibly()
                     break
                 }
                 delay(50)
             }
             reader.join(1_000)
             val output = synchronized(collected) { collected.toString() }
-            val exit = runCatching { process.exitValue() }.getOrDefault(-1)
+            val exit = runCatching { started.exitValue() }.getOrDefault(-1)
             when {
                 timedOut -> CommandResult(false, "timed out after ${timeoutSeconds}s\n$output")
                 else -> CommandResult(exit == 0, output)
             }
+        } catch (c: CancellationException) {
+            // Stop must kill Cargo *and* the program it launched, or the child keeps holding the terminal
+            // host's "running" state and the next Run meets the "Ya en ejecución" dialog forever.
+            process?.destroyForcibly()
+            throw c
         } catch (t: Throwable) {
             log.warn("could not run ${command.firstOrNull()}", t)
             CommandResult(false, t.message ?: t.toString())

@@ -17,6 +17,7 @@ import dev.ide.build.TaskOutputsImpl
 import dev.ide.build.TaskResult
 import dev.ide.model.Module
 import dev.ide.platform.log.Logger
+import kotlinx.coroutines.CancellationException
 import java.nio.file.Paths
 
 /** Run entries for Cargo programs: run, test and a plain check that never needs a linker plan. */
@@ -130,19 +131,24 @@ internal class RustRunTask(
         if (floating) {
             console.begin("Rust ${mode.name.lowercase()} — ${module.name}", acceptsInput = true)
         }
-        val result = tools.execute(
-            command,
-            moduleDir,
-            env,
-            checkCanceled = { ctx.checkCanceled() },
-            onLine = { line ->
-                if (line.isNotBlank() && !isToolchainNoise(line)) {
-                    ctx.logger()(line)
-                    if (floating) console.append(line)
-                }
-            },
-            console = if (floating) console else null,
-        )
+        val result = try {
+            tools.execute(
+                command,
+                moduleDir,
+                env,
+                checkCanceled = { ctx.checkCanceled() },
+                onLine = { line ->
+                    if (line.isNotBlank() && !isToolchainNoise(line)) {
+                        ctx.logger()(line)
+                        if (floating) console.append(line)
+                    }
+                },
+                console = if (floating) console else null,
+            )
+        } catch (c: CancellationException) {
+            if (floating) console.dismiss()
+            throw c
+        }
         if (floating) console.finish(result.ok)
         ctx.logger()("rust: cargo ${mode.name.lowercase()} exited ${if (result.ok) "0" else "non-zero"}")
         return if (result.ok) TaskResult.Success else TaskResult.Failed(result.output.take(300))

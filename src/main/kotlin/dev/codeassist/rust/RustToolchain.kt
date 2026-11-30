@@ -141,9 +141,16 @@ class RustToolchain(
         val dir = nativeDir?.toString().orEmpty()
         val ndkPath = ndk.environment()[ENV_LIBRARY_PATH].orEmpty()
         val libraryPath = listOf(dir, ndkPath).filter { it.isNotBlank() }.joinToString(":")
+        // rustdoc creates doctest work directories under TMPDIR. When the IDE is launched from a Termux
+        // shell that variable can point at the Termux prefix, which the IDE's UID cannot see. Always give
+        // children a temp directory inside the plugin's own private storage.
+        val tmp = reg.privateDataDir.resolve("tmp").also { it.createDirectories() }.toString()
         return buildMap {
             put("PATH", listOf(dir, System.getenv("PATH").orEmpty()).filter { it.isNotBlank() }
                 .joinToString(java.io.File.pathSeparator))
+            put("TMPDIR", tmp)
+            put("TEMP", tmp)
+            put("TMP", tmp)
             put(ENV_LIBRARY_PATH, libraryPath)
             put("RUST_SYSROOT", root.toString())
             put("RUST_SRC_PATH", root.resolve("lib/rustlib/src/rust/library").toString())

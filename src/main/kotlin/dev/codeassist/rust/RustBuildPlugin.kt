@@ -42,7 +42,8 @@ class RustBuildPlugin(
         for (module in config.project.modules) {
             val facet = module.facets.get(RUST_FACET_KEY) ?: continue
             val buildDir = config.env.buildDir(module).resolve("rust")
-            val targetDir = buildDir.resolve("target")
+            // Host build scripts need an executable filesystem; project directories are FUSE/noexec.
+            val targetDir = toolchain()?.targetDir(module.name) ?: buildDir.resolve("target")
             val moduleDir = Paths.get(module.dir.path)
 
             val checkName = TaskName(":${module.name}:rustCheck")

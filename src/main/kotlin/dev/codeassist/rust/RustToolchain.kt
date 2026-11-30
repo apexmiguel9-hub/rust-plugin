@@ -209,6 +209,14 @@ class RustToolchain(
         }
     }
 
+    /**
+     * Cargo build scripts are host executables placed under `target/debug/build/.../out`. The project lives
+     * on FUSE, which forbids exec mappings, so `target/` must be on the plugin's private (executable)
+     * filesystem. Only the final `.so` is copied back to the project's jniLibs for APK packaging.
+     */
+    fun targetDir(moduleName: String): Path =
+        reg.privateDataDir.resolve("target").resolve(moduleName).also { it.createDirectories() }
+
     fun cargoCommand(vararg args: String): List<String>? =
         cargoWrap?.let { listOf(it.toString()) + args }
 

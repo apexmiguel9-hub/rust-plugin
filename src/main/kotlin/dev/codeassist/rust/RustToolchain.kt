@@ -244,11 +244,13 @@ class RustToolchain(
         }
         val driver = ndk.driver() ?: return null
         val abi = abiForRustTarget(facet.target) ?: return null
-        val shared = facet.crateType == CrateType.CDYLIB || facet.crateType == CrateType.LIB
-        val flags = ndk.linkFlags(abi, shared)
+        // Rust already passes `-shared` itself for cdylib/dylib crates. Adding it here would also apply to
+        // host build scripts (on Android host and target are the same triple), producing ET_DYN files with
+        // no interpreter that Cargo cannot execute. The response file must stay mode-neutral.
+        val flags = ndk.linkFlags(abi, false)
         if (flags.isEmpty()) return null
 
-        val response = root.resolve("link-${abi}-${if (shared) "shared" else "bin"}.rsp")
+        val response = root.resolve("link-${abi}.rsp")
         response.parent.createDirectories()
         response.writeText(flags.joinToString("\n") + "\n", StandardCharsets.UTF_8)
 
@@ -257,7 +259,7 @@ class RustToolchain(
             put("RUST_NDK_DRIVER", driver.toString())
             put("RUST_LINK_RSP", response.toString())
             ndk.libraryDir()?.let { put("RUST_NDK_LIBDIR", it.toString()) }
-            // Rust std for Android is C++-linked; every cdylib needs the C++ driver mode.
+            // Rust std for Android is C++-linked, so use g++ driver mode for every target link.
             put("RUST_LINK_CXX", "1")
             ndk.targetFor(facet.target)?.let { put("RUST_TARGET", it) }
         }

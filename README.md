@@ -31,7 +31,7 @@ APKs are published in each repository's Releases:
 
 - IDE: `apexmiguel9-hub/CodeAssist` → `fork-3.51.2`
 - NDK bridge: `apexmiguel9-hub/codeassist-ndk-plugin` → `v1.5.0-rust-bridge`
-- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.19` (built with the staged `rustdoc`-enabled toolchain)
+- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.20` (built with the staged `rustdoc`-enabled toolchain)
 
 The staged toolchain itself is cached as the prerelease `rust-toolchain-5a52a59bbe2e` in this repository.
 
@@ -111,6 +111,8 @@ contract interface would throw `ClassCastException`. Every contract type is a JD
   bundled Cargo/libcurl (`CARGO_HTTP_CAINFO`, `CURL_CA_PATH`), so no desktop CA bundle is required.
 - Cargo's `target/` lives in the plugin's private storage because build scripts are host executables and
   project directories are FUSE/noexec. Only the finished `.so` is copied into the project's jniLibs.
+- The NDK response file is mode-neutral: Rust adds `-shared` for cdylib itself. Forcing it globally would
+  also break host build scripts, which would be linked as `.so` files with no interpreter.
 - Only targets the plugin has `std`/rlibs for can be built. Cross-ABI builds need that ABI's staged
   toolchain installed as a separate APK.
 - `RUSTFLAGS` comes from the facet; arbitrary project-level `.cargo/config.toml` is preserved, but the

@@ -11,12 +11,15 @@ import dev.ide.model.template.TemplateParameter
 
 internal object RustTemplateSupport {
     const val MODULE = "app"
+    const val COMPILE_SDK = 36
 
     fun scaffoldModule(
         scaffold: ProjectScaffold,
         projectName: String,
         moduleTypeId: String,
         facet: RustFacet,
+        android: Map<String, Any?>? = null,
+        rustRoot: String = "src",
     ) {
         scaffold.workspace.beginModification().apply {
             addProject(projectName, BuildSystemId.NATIVE, scaffold.rootDir)
@@ -25,8 +28,11 @@ internal object RustTemplateSupport {
         scaffold.workspace.projects.first { it.name == projectName }.beginModification().apply {
             addModule(MODULE, scaffold.moduleType(moduleTypeId)).apply {
                 languageLevel = scaffold.languageLevel
-                addContentRoot("main", "src", setOf(RUST_CONTENT))
+                addContentRoot("main", rustRoot, setOf(RUST_CONTENT))
                 putFacetData(FacetData(RustFacetCodec.tomlTable, RustFacetCodec.encode(facet)))
+                // The Android facet belongs to a module type we do not link against; write it by table name,
+                // exactly as the NDK plugin does. Its codec reads it back when the host opens the project.
+                android?.let { putFacetData(FacetData("android", it)) }
             }
             commit()
         }
@@ -158,6 +164,228 @@ class RustJniTemplate : ProjectTemplate {
             """.trimIndent() + "\n",
         )
     }
+}
+
+/** JNI's short-name rule, from the spec's "Resolving Native Method Names". */
+internal object RustJni {
+    fun shortSymbol(packageName: String, className: String, methodName: String): String =
+        "Java_" + mangle("$packageName.$className".replace('.', '/')) + "_" + mangle(methodName)
+
+    /** `/` separates packages; every other non-alphanumeric character is escaped as JNI requires. */
+    fun mangle(text: String): String = buildString {
+        for (c in text) when {
+            c == '/' -> append('_')
+            c == '_' -> append("_1")
+            c == ';' -> append("_2")
+            c == '[' -> append("_3")
+            c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' -> append(c)
+            else -> append("_0").append(c.code.toString(16).padStart(4, '0'))
+        }
+    }
+}
+
+/**
+ * The hybrid Android app: Kotlin or Java UI, Rust cdylib behind JNI. This is the Rust counterpart of the
+ * NDK plugin's `Native C++ App` template, including a real launcher activity and manifest so the host
+ * assembles and installs an APK. No JNI crate or glue library is needed: the exported function uses raw
+ * ABI-compatible pointer arguments and returns an `i32`, which is `jint` on Android.
+ */
+class RustNativeAppTemplate : ProjectTemplate {
+    override val id = TemplateId("rust-native-app")
+    override val displayName = "Native Rust App"
+    override val description = "An Android app in Java or Kotlin that calls Rust through JNI, compiled on the device."
+    override val category = TemplateCategory.ANDROID
+    override val iconId = "module.android"
+
+    override fun parameters(): List<TemplateParameter> = listOf(
+        TemplateParameter.Choice(
+            key = "language",
+            label = "Language",
+            options = listOf(
+                TemplateParameter.Choice.Option("kotlin", "Kotlin"),
+                TemplateParameter.Choice.Option("java", "Java"),
+            ),
+            help = "The language of the app's own code. The native half is Rust either way.",
+        ),
+        TemplateParameter.Text(
+            key = "libName",
+            label = "Native library name",
+            default = "rust_lib",
+            placeholder = "rust_lib",
+            help = "System.loadLibrary uses this name; the packaged file is lib<name>.so.",
+        ),
+        TemplateParameter.Choice(
+            key = "minSdk",
+            label = "Minimum SDK",
+            options = listOf(
+                TemplateParameter.Choice.Option("26", "API 26 (Android 8.0)"),
+                TemplateParameter.Choice.Option("24", "API 24 (Android 7.0)"),
+                TemplateParameter.Choice.Option("29", "API 29 (Android 10)"),
+                TemplateParameter.Choice.Option("33", "API 33 (Android 13)"),
+            ),
+            help = "Lowest Android version the app supports, and the platform Rust is compiled against.",
+        ),
+    )
+
+    override fun generate(scaffold: ProjectScaffold, args: TemplateArgs) {
+        val kotlin = args.string("language", "kotlin").equals("kotlin", ignoreCase = true)
+        val lib = RustTemplateSupport.libName(args)
+        val minSdk = args.int("minSdk", 26)
+        val pkg = args.packageName
+        val symbol = RustJni.shortSymbol(pkg, "MainActivity", "add")
+        val packagePath = pkg.replace('.', '/')
+
+        RustTemplateSupport.scaffoldModule(
+            scaffold = scaffold,
+            projectName = args.name,
+            moduleTypeId = "android-app",
+            facet = RustFacet(crateType = CrateType.CDYLIB, androidLibName = lib),
+            android = mapOf(
+                "namespace" to pkg,
+                "compileSdk" to RustTemplateSupport.COMPILE_SDK,
+                "minSdk" to minSdk,
+                "targetSdk" to RustTemplateSupport.COMPILE_SDK,
+            ),
+            rustRoot = "src/main/rust",
+        )
+
+        scaffold.writeText(
+            "${RustTemplateSupport.MODULE}/Cargo.toml",
+            """
+            [package]
+            name = "$lib"
+            version = "0.1.0"
+            edition = "2021"
+
+            [lib]
+            name = "$lib"
+            crate-type = ["cdylib"]
+            path = "src/main/rust/lib.rs"
+            """.trimIndent() + "\n",
+        )
+        scaffold.writeText(
+            "${RustTemplateSupport.MODULE}/src/main/rust/lib.rs",
+            """
+            use std::ffi::c_void;
+
+            /// Called from ${if (kotlin) "Kotlin" else "Java"}: `external fun add(a: Int, b: Int): Int`.
+            /// The JVM resolves the exported name by package, class and method; do not rename it alone.
+            #[no_mangle]
+            pub extern "C" fn $symbol(
+                _env: *mut c_void,
+                _thiz: *mut c_void,
+                a: i32,
+                b: i32,
+            ) -> i32 {
+                a + b
+            }
+            """.trimIndent() + "\n",
+        )
+        if (kotlin) {
+            scaffold.writeText("app/src/main/kotlin/$packagePath/MainActivity.kt", kotlinActivity(pkg, lib))
+        } else {
+            scaffold.writeText("app/src/main/java/$packagePath/MainActivity.java", javaActivity(pkg, lib))
+        }
+        scaffold.writeText("app/src/main/AndroidManifest.xml", manifest(pkg))
+        scaffold.writeText("app/src/main/res/values/strings.xml", strings(args.name))
+        scaffold.writeText("README.md", readme(lib, kotlin, symbol))
+    }
+
+    private fun kotlinActivity(pkg: String, lib: String) = """
+        package $pkg
+
+        import android.app.Activity
+        import android.os.Bundle
+        import android.view.Gravity
+        import android.widget.TextView
+
+        class MainActivity : Activity() {
+            /** Implemented in Rust: app/src/main/rust/lib.rs. */
+            external fun add(a: Int, b: Int): Int
+
+            override fun onCreate(savedInstanceState: Bundle?) {
+                super.onCreate(savedInstanceState)
+                setContentView(TextView(this).apply {
+                    text = "2 + 2 = ${'$'}{add(2, 2)} (from Rust)"
+                    textSize = 22f
+                    gravity = Gravity.CENTER
+                })
+            }
+
+            companion object {
+                init {
+                    System.loadLibrary("$lib")
+                }
+            }
+        }
+    """.trimIndent() + "\n"
+
+    private fun javaActivity(pkg: String, lib: String) = """
+        package $pkg;
+
+        import android.app.Activity;
+        import android.os.Bundle;
+        import android.view.Gravity;
+        import android.widget.TextView;
+
+        public class MainActivity extends Activity {
+            static {
+                System.loadLibrary("$lib");
+            }
+
+            /** Implemented in Rust: app/src/main/rust/lib.rs. */
+            public native int add(int a, int b);
+
+            @Override
+            protected void onCreate(Bundle savedInstanceState) {
+                super.onCreate(savedInstanceState);
+                TextView text = new TextView(this);
+                text.setText("2 + 2 = " + add(2, 2) + " (from Rust)");
+                text.setTextSize(22f);
+                text.setGravity(Gravity.CENTER);
+                setContentView(text);
+            }
+        }
+    """.trimIndent() + "\n"
+
+    private fun manifest(pkg: String) = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="$pkg">
+
+            <application
+                android:label="@string/app_name"
+                android:theme="@android:style/Theme.Material.Light.DarkActionBar">
+                <activity android:name=".MainActivity" android:exported="true">
+                    <intent-filter>
+                        <action android:name="android.intent.action.MAIN" />
+                        <category android:name="android.intent.category.LAUNCHER" />
+                    </intent-filter>
+                </activity>
+            </application>
+
+        </manifest>
+    """.trimIndent() + "\n"
+
+    private fun strings(appName: String) = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <resources>
+            <string name="app_name">$appName</string>
+        </resources>
+    """.trimIndent() + "\n"
+
+    private fun readme(lib: String, kotlin: Boolean, symbol: String) = """
+        # Native Rust app
+
+        An Android app whose ${if (kotlin) "Kotlin" else "Java"} code calls Rust through JNI. Build and Run
+        assemble a signed APK; the host compiles ${if (kotlin) "Kotlin" else "Java"}, and the Rust plugin
+        compiles `lib$lib.so` with Cargo and the NDK plugin's clang.
+
+        - `${if (kotlin) "external fun" else "native"} add(a, b)` is implemented in `app/src/main/rust/lib.rs`.
+        - The exported symbol `$symbol` encodes the package, `MainActivity` and the method name. Renaming any
+          of those means regenerating the function name too, or the JVM will throw `UnsatisfiedLinkError`.
+        - `androidLibName = "$lib"` in `app/module.toml` and `System.loadLibrary("$lib")` must match the
+          `[lib] name` in `Cargo.toml`.
+    """.trimIndent() + "\n"
 }
 
 /**

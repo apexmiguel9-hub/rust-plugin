@@ -47,6 +47,7 @@ class RustPlugin : Plugin {
         reg.register(ModuleTypeExtensionPoint, RustAppModuleType())
         reg.register(ProjectTemplateExtensionPoint, RustConsoleTemplate())
         reg.register(ProjectTemplateExtensionPoint, RustJniTemplate())
+        reg.register(ProjectTemplateExtensionPoint, RustNativeAppTemplate())
         if (RustState.SLINT_TEMPLATE_ENABLED) {
             reg.register(ProjectTemplateExtensionPoint, RustSlintTemplate())
         }

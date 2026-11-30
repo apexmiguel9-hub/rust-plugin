@@ -15,7 +15,7 @@ facet; nothing in the host's bottom tabs changes.
 - **Run console:** `cargo run` and `cargo test` also show a draggable floating card (plugin `Overlay`) with
   `Salida` and `Entrada`. The input line is forwarded to the running program's stdin while it is alive.
   `cargo check` stays in the normal build console.
-- **Templates:** Rust console app, Rust JNI library, and an experimental Slint app hidden behind a flag.
+- **Templates:** Rust console app, Rust native library (`.so`), Native Rust App (Kotlin/Java + Rust JNI, installable APK), and an experimental Slint app hidden behind a flag.
 
 The first release targets **arm64-v8a only**. There is no dependency on an installed Termux.
 
@@ -31,7 +31,7 @@ APKs are published in each repository's Releases:
 
 - IDE: `apexmiguel9-hub/CodeAssist` → `fork-3.51.2`
 - NDK bridge: `apexmiguel9-hub/codeassist-ndk-plugin` → `v1.5.0-rust-bridge`
-- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.15` (built with the staged `rustdoc`-enabled toolchain)
+- This plugin: `apexmiguel9-hub/rust-plugin` → `v0.1.16` (built with the staged `rustdoc`-enabled toolchain)
 
 The staged toolchain itself is cached as the prerelease `rust-toolchain-5a52a59bbe2e` in this repository.
 

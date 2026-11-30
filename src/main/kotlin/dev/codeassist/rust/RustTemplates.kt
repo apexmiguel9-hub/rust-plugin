@@ -246,7 +246,7 @@ class RustNativeAppTemplate : ProjectTemplate {
                 "minSdk" to minSdk,
                 "targetSdk" to RustTemplateSupport.COMPILE_SDK,
             ),
-            rustRoot = "src/main/rust",
+            rustRoot = "src",
         )
 
         scaffold.writeText(
@@ -260,11 +260,11 @@ class RustNativeAppTemplate : ProjectTemplate {
             [lib]
             name = "$lib"
             crate-type = ["cdylib"]
-            path = "src/main/rust/lib.rs"
+            path = "src/lib.rs"
             """.trimIndent() + "\n",
         )
         scaffold.writeText(
-            "${RustTemplateSupport.MODULE}/src/main/rust/lib.rs",
+            "${RustTemplateSupport.MODULE}/src/lib.rs",
             """
             use std::ffi::c_void;
 
@@ -300,7 +300,7 @@ class RustNativeAppTemplate : ProjectTemplate {
         import android.widget.TextView
 
         class MainActivity : Activity() {
-            /** Implemented in Rust: app/src/main/rust/lib.rs. */
+            /** Implemented in Rust: app/src/lib.rs. */
             external fun add(a: Int, b: Int): Int
 
             override fun onCreate(savedInstanceState: Bundle?) {
@@ -333,7 +333,7 @@ class RustNativeAppTemplate : ProjectTemplate {
                 System.loadLibrary("$lib");
             }
 
-            /** Implemented in Rust: app/src/main/rust/lib.rs. */
+            /** Implemented in Rust: app/src/lib.rs. */
             public native int add(int a, int b);
 
             @Override
@@ -380,7 +380,7 @@ class RustNativeAppTemplate : ProjectTemplate {
         assemble a signed APK; the host compiles ${if (kotlin) "Kotlin" else "Java"}, and the Rust plugin
         compiles `lib$lib.so` with Cargo and the NDK plugin's clang.
 
-        - `${if (kotlin) "external fun" else "native"} add(a, b)` is implemented in `app/src/main/rust/lib.rs`.
+        - `${if (kotlin) "external fun" else "native"} add(a, b)` is implemented in `app/src/lib.rs`.
         - The exported symbol `$symbol` encodes the package, `MainActivity` and the method name. Renaming any
           of those means regenerating the function name too, or the JVM will throw `UnsatisfiedLinkError`.
         - `androidLibName = "$lib"` in `app/module.toml` and `System.loadLibrary("$lib")` must match the

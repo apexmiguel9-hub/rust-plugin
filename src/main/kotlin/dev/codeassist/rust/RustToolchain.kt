@@ -8,6 +8,7 @@ import dev.ide.platform.notify.USER_MESSAGES
 import dev.ide.plugin.PluginRegistration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -56,6 +57,39 @@ class RustToolchain(
     /** Logical sysroot: the binary lives in the flat native dir, its std/rlibs live here. */
     private val root: Path = reg.privateDataDir.resolve("rust")
     private val cargoHome: Path = reg.privateDataDir.resolve("cargo")
+
+    /**
+     * Android exposes its trusted roots as individual PEM files under `/system/etc/security/cacerts`, but
+     * bundled libcurl does not search that directory by default. Cargo then fails with "unable to get local
+     * issuer certificate" before it can download any crate. Concatenate the system roots once into the
+     * plugin's private storage and point both Cargo and libcurl at it. The directory also works as a CAPATH
+     * because the filenames are OpenSSL hashes.
+     */
+    private val caBundle: Path? by lazy { buildCaBundle() }
+
+    private fun buildCaBundle(): Path? = try {
+        val systemCerts = Path.of("/system/etc/security/cacerts")
+        if (!Files.isDirectory(systemCerts)) return null
+        val certs = Files.newDirectoryStream(systemCerts).use { stream ->
+            stream.asSequence().filter { Files.isRegularFile(it) }
+                .sortedBy { it.fileName.toString() }.toList()
+        }
+        if (certs.isEmpty()) return null
+        val signature = certs.joinToString("|") {
+            it.fileName.toString() + ":" + Files.getLastModifiedTime(it).toMillis()
+        }
+        val bundle = reg.privateDataDir.resolve("cacerts.pem")
+        val stamp = reg.privateDataDir.resolve("cacerts.stamp")
+        if (bundle.exists() && stamp.exists() && stamp.readText() == signature) return bundle
+        val bytes = ByteArrayOutputStream()
+        certs.forEach { bytes.write(Files.readAllBytes(it)) }
+        Files.write(bundle, bytes.toByteArray())
+        stamp.writeText(signature)
+        bundle
+    } catch (t: Throwable) {
+        log.warn("could not prepare the Android CA bundle", t)
+        null
+    }
 
     val ndk: NdkToolchainBridgeAdapter by lazy {
         NdkToolchainBridgeAdapter.resolve(services.getServiceOrNull(NDK_TOOLCHAIN_KEY), log)
@@ -156,6 +190,14 @@ class RustToolchain(
             put("RUST_SRC_PATH", root.resolve("lib/rustlib/src/rust/library").toString())
             put("CARGO_HOME", cargoHome.toString())
             put("HOME", reg.privateDataDir.toString())
+            // crates.io downloads go through bundled libcurl, which otherwise has no trusted roots on Android.
+            caBundle?.let { bundle ->
+                put("CARGO_HTTP_CAINFO", bundle.toString())
+                put("CURL_CA_BUNDLE", bundle.toString())
+                put("SSL_CERT_FILE", bundle.toString())
+            }
+            put("CURL_CA_PATH", "/system/etc/security/cacerts")
+            put("SSL_CERT_DIR", "/system/etc/security/cacerts")
             // The wrapper inserts --sysroot and the response file env itself; these make RUSTC/CARGO
             // discoverable by build scripts that inspect them.
             rustcWrap?.let { put("RUSTC", it.toString()) }
@@ -220,7 +262,8 @@ class RustToolchain(
         val linker = linkerWrap?.toString().orEmpty()
         val passthrough = listOf(
             "RUST_NDK_DRIVER", "RUST_LINK_RSP", "RUST_NDK_LIBDIR", "RUST_LINK_CXX", "RUST_TARGET",
-            "RUST_RUN_LINKER",
+            "RUST_RUN_LINKER", "CARGO_HTTP_CAINFO", "CURL_CA_BUNDLE", "CURL_CA_PATH", "SSL_CERT_FILE",
+            "SSL_CERT_DIR",
         )
         config.writeText(
             buildString {

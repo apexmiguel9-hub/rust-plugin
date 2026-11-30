@@ -54,6 +54,7 @@ class RustToolchain(
     private val analyzer: Path? get() = reg.nativeLibrary(ANALYZER_LIB)
     private val linkerWrap: Path? get() = reg.nativeLibrary(LINKER_WRAPPER)
     private val runWrap: Path? get() = reg.nativeLibrary(RUN_WRAPPER)
+    private val execHook: Path? get() = reg.nativeLibrary(EXEC_HOOK)
 
     /** Logical sysroot: the binary lives in the flat native dir, its std/rlibs live here. */
     private val root: Path = reg.privateDataDir.resolve("rust")
@@ -206,6 +207,12 @@ class RustToolchain(
             // fails with ENOENT even though the staged librustdoc.so is right beside rustc.
             rustdocWrap?.let { put("RUSTDOC", it.toString()) }
             cargoWrap?.let { put("CARGO", it.toString()) }
+            // Cargo spawns build scripts from its private dataDir. SELinux allows `execute` there but denies
+            // `execute_no_trans`, so a native preload shim redirects those spawns through /system/bin/linker64.
+            execHook?.let { hook ->
+                val previous = System.getenv("LD_PRELOAD").orEmpty()
+                put("LD_PRELOAD", listOf(hook.toString(), previous).filter { it.isNotBlank() }.joinToString(" "))
+            }
         }
     }
 
@@ -274,7 +281,7 @@ class RustToolchain(
         val passthrough = listOf(
             "RUST_NDK_DRIVER", "RUST_LINK_RSP", "RUST_NDK_LIBDIR", "RUST_LINK_CXX", "RUST_TARGET",
             "RUST_RUN_LINKER", "CARGO_HTTP_CAINFO", "CURL_CA_BUNDLE", "CURL_CA_PATH", "SSL_CERT_FILE",
-            "SSL_CERT_DIR",
+            "SSL_CERT_DIR", "LD_PRELOAD",
         )
         config.writeText(
             buildString {
@@ -421,6 +428,7 @@ class RustToolchain(
         const val ANALYZER_LIB = "rust_analyzer"
         const val LINKER_WRAPPER = "rustlinker"
         const val RUN_WRAPPER = "rustrun2"
+        const val EXEC_HOOK = "exec_hook"
         const val ASSET_ARCHIVE = "assets/rust-toolchain.zip"
         const val ASSET_VERSION = "assets/rust-toolchain.version"
         const val ENV_LIBRARY_PATH = "LD_LIBRARY_PATH"

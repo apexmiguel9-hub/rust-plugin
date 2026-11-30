@@ -13,6 +13,7 @@ import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
 import java.util.zip.ZipInputStream
 import kotlin.io.path.createDirectories
@@ -68,7 +69,7 @@ class RustToolchain(
     private val caBundle: Path? by lazy { buildCaBundle() }
 
     private fun buildCaBundle(): Path? = try {
-        val systemCerts = Path.of("/system/etc/security/cacerts")
+        val systemCerts = Paths.get("/system/etc/security/cacerts")
         if (!Files.isDirectory(systemCerts)) return null
         val certs = Files.newDirectoryStream(systemCerts).use { stream ->
             stream.asSequence().filter { Files.isRegularFile(it) }

@@ -1,7 +1,7 @@
 [plugin]
 id = "dev.codeassist.rust"
 name = "Rust"
-version = "0.1.17"
+version = "0.1.18"
 apiVersion = 4
 description = "Edit Rust with rust-analyzer, run Cargo check/build/test on the device, link through the NDK plugin's clang, and package cdylib/JNI libraries into APKs. arm64-v8a first."
 entryPoints = ["dev.codeassist.rust.RustPlugin"]
